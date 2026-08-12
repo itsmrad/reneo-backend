@@ -10,7 +10,7 @@ import { inventoryRoutes } from "./modules/inventory/routes";
 import { orderRoutes } from "./modules/orders/routes";
 import { eventRoutes } from "./modules/events/routes";
 
-export function createApp() {
+export async function createApp() {
   return (
     new Elysia()
 
@@ -48,15 +48,18 @@ export function createApp() {
       })
 
       .use(
-        cors({
+        await cors({
           origin: config.corsOrigins,
           credentials: true,
           methods: ["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
         }),
       )
-      .use(staticPlugin({ assets: "public", prefix: "/" }))
+      .use(await staticPlugin({ assets: "public", prefix: "/" }))
 
-      // Health check
+      // Serve the console UI at the root (+ health check)
+      .get("/", async () => new Response(await Bun.file("public/index.html").text(), {
+        headers: { "content-type": "text/html; charset=utf-8" },
+      }))
       .get("/health", () => ({ status: "ok", service: "reneo-backend" }))
 
       // Routes

@@ -3,7 +3,7 @@ import { config } from "../src/config";
 import { serviceRoleClient } from "../src/lib/supabase";
 import { db } from "../src/lib/db";
 
-export const app = createApp();
+export const app = await createApp();
 const base = "http://localhost";
 
 let counter = 0;
