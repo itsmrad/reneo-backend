@@ -4,6 +4,7 @@ import { staticPlugin } from "@elysiajs/static";
 import { config } from "./config";
 import { errorBody } from "./lib/errors";
 import { authRoutes } from "./modules/auth/routes";
+import { docsRoutes } from "./modules/docs/routes";
 import { storeRoutes } from "./modules/stores/routes";
 import { productRoutes } from "./modules/products/routes";
 import { inventoryRoutes } from "./modules/inventory/routes";
@@ -63,6 +64,7 @@ export async function createApp() {
       .get("/health", () => ({ status: "ok", service: "reneo-backend" }))
 
       // Routes
+      .use(docsRoutes)
       .use(authRoutes)
       .use(storeRoutes)
       .use(productRoutes)
