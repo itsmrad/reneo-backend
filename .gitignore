@@ -35,3 +35,10 @@ report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
 
 # Supabase CLI local state
 supabase/.temp/
+
+
+# Local AI assistant instructions (personal tooling, not project config)
+CLAUDE.md
+
+# Assessment brief (not ours to redistribute)
+reneo-backend-intern-brief-EN.pdf

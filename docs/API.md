@@ -2,6 +2,10 @@
 
 Base URL: `http://localhost:3000`
 
+> The machine-readable contract is [`openapi.yaml`](openapi.yaml) (OpenAPI 3.1),
+> served at `/openapi.yaml` and rendered at `/docs`. This file is the narrative
+> companion: worked examples, semantics and the role matrix.
+
 All endpoints except `POST /auth/*` require an `Authorization: Bearer <token>`
 header with a Supabase-issued JWT.
 
@@ -129,9 +133,16 @@ Query params:
 Response:
 
 ```json
-{ "success": true, "data": [ { "id": "…", "name": "…", "price_cents": 15000, … } ],
+{ "success": true,
+  "data": [ { "id": "…", "name": "…", "price_cents": 15000,
+              "store_name": "Ada's Boutique", "quantity": 10, … } ],
   "meta": { "page": 1, "limit": 20, "total": 42, "total_pages": 3 } }
 ```
+
+Each row is flattened for the client: `store_name` comes from the owning store
+and `quantity` from the product's inventory row, so a catalogue can be rendered
+from this single call. `q` matches case-insensitively on name, category and
+description (substring), so partial words work.
 
 ### `GET /products/:id`
 

@@ -114,11 +114,15 @@ Fill in your Supabase project values:
 | `SUPABASE_URL` | `https://<ref>.supabase.co` |
 | `SUPABASE_ANON_KEY` | public anon key |
 | `SUPABASE_SERVICE_ROLE_KEY` | server-side key (bypasses RLS — never exposed) |
-| `SUPABASE_JWT_SECRET` | for HS256 PostgREST JWTs (used by some paths) |
-| `DATABASE_URL` | pooler connection string for migrations/worker |
+| `SUPABASE_JWT_SECRET` | legacy HS256 secret; current projects sign ES256 and are verified via JWKS |
+| `DATABASE_URL` | pooler connection string for the outbox worker / `/events` reader |
+| `SUPABASE_DB_PASSWORD` | database password, used only by `bun run db:migrate` |
 | `PORT` | API port (default `3000`) |
 | `CORS_ORIGINS` | comma-separated allowed origins |
 | `ORDER_EVENT_WEBHOOK_URL` | *(optional)* notification endpoint for B3 |
+
+All variables without a default are required at boot — `src/config.ts` throws on
+a missing one rather than failing later with a confusing error.
 
 > `.env` is git-ignored. **No real secrets are committed.**
 
@@ -127,7 +131,7 @@ Fill in your Supabase project values:
 A linked Supabase CLI is set up. Push migrations with:
 
 ```bash
-supabase db push --password "$SUPABASE_DB_PASSWORD"
+bun run db:migrate        # supabase db push --password "$SUPABASE_DB_PASSWORD"
 ```
 
 The migrations live in [`supabase/migrations/`](supabase/migrations) and
@@ -141,12 +145,15 @@ bun run dev        # watch mode
 bun run start
 ```
 
-Open **http://localhost:3000** — the API console is served there.
+Open **http://localhost:3000** — the API console is served there, and the
+OpenAPI reference at **http://localhost:3000/docs**.
 
 ### 5. Tests
 
 ```bash
-bun test
+bun test            # everything (API + console), ~30s against live Supabase
+bun run test:api    # Part C only — the five mandatory scenarios
+bun run test:ui     # console wiring
 ```
 
 ---
@@ -168,6 +175,7 @@ bun test
 │   │   └── auth.ts                 # authResolver (JWT → RLS-bound client + role)
 │   └── modules/
 │       ├── auth/                   # signup / login / me
+│       ├── docs/                   # OpenAPI spec + /docs reference UI
 │       ├── stores/                 # store CRUD
 │       ├── products/               # product CRUD + search/pagination
 │       ├── inventory/              # stock management
@@ -176,7 +184,9 @@ bun test
 ├── supabase/migrations/            # 0001..0006 rebuild the DB from scratch
 ├── public/                         # API console (plain HTML + app.js)
 ├── tests/                          # Part C automated tests
-└── docs/API.md                     # API reference
+└── docs/
+    ├── openapi.yaml                # OpenAPI 3.1 specification
+    └── API.md                      # narrative API reference
 ```
 
 ---
@@ -215,7 +225,18 @@ events  (order_id → orders)  — outbox
 
 ## API reference
 
-Full detail in [`docs/API.md`](docs/API.md). Quick map:
+The contract is specified in **[`docs/openapi.yaml`](docs/openapi.yaml)**
+(OpenAPI 3.1, 21 operations, every route documented with its request schema,
+response schemas and error codes). With the server running:
+
+| URL | What it is |
+| --- | --- |
+| `/docs` | browsable reference UI rendered from the spec |
+| `/openapi.yaml` | the raw spec — import this URL into Postman or Insomnia |
+| `/openapi.json` | the same document as JSON, for client generators |
+
+[`docs/API.md`](docs/API.md) is the narrative companion (worked examples and the
+role matrix). Quick map:
 
 ```
 POST   /auth/signup        POST   /auth/login         GET  /auth/me
@@ -225,6 +246,7 @@ POST   /products           GET    /products           GET  /products/:id  PATCH 
 GET    /inventory/:productId     PUT /inventory/:productId
 POST   /orders             GET    /orders             GET  /orders/:id
 GET    /events             POST   /events/dispatch
+GET    /health             GET    /docs               GET  /openapi.yaml|json
 ```
 
 ### Error shape (Part A7)
@@ -402,9 +424,19 @@ Orders emit `ORDER_CREATED` via the **transactional outbox pattern**:
 the event retries. The durable `events` table is the record of truth, so no
 notification is silently dropped.
 
+The `events` table itself is service-role only — its RLS policies deny every
+authenticated role. `GET /events` therefore resolves the caller's *visible
+orders* through the RLS-bound client first and returns only events belonging to
+those orders, so a customer sees their own and a seller sees their store's.
+
 ---
 
 ## Part C — Automated tests
+
+```bash
+bun test            # 27 tests, ~30s
+bun run test:api    # the five mandatory scenarios only
+```
 
 `bun test` runs against the real Supabase Postgres, so concurrency is exercised
 by actual Postgres row locking. The suite (`tests/`) covers:
@@ -422,6 +454,10 @@ by actual Postgres row locking. The suite (`tests/`) covers:
 
 **Test 5** fires both `POST /orders` requests with `Promise.all` so they truly
 race for the single unit of stock.
+
+`tests/ui.test.ts` adds 19 further tests that drive the console against the live
+API (role-gated navigation, inventory edits, order placement, a 409 surfacing,
+and that one identity's cached rows never leak into another session).
 
 ---
 
@@ -493,13 +529,14 @@ Not done (and why):
 - **A dedicated queue (planned in D1)** replaced the in-process dispatcher.
 - **Pagination cursor encoding + consistency under writes** — `OFFSET/LIMIT` is
   simple and fine here but drifts under concurrent inserts.
-- **OpenAPI generated spec** — the docs are hand-written; a schema-driven spec
-  would be generated from TypeBox.
+- **Spec-first generation** — `docs/openapi.yaml` is hand-maintained rather than
+  derived from the TypeBox schemas, so the two can drift. Generating it in CI
+  (or asserting it against the route definitions in a test) is the fix.
 
 With two more days I would: (1) move the dispatcher onto a queue-backed worker
 with a DLQ, (2) add refresh-token rotation + a proper frontend session layer,
 (3) seed a realistic dataset and commit the full `EXPLAIN ANALYZE` at that scale,
-and (4) generate an OpenAPI/Swagger spec from the Elysia schema.
+and (4) generate the OpenAPI spec from the Elysia schemas so it cannot drift.
 
 ### D3. Where I used a library or an AI assistant
 
@@ -531,6 +568,9 @@ line-by-line against the running Postgres.
 - Price/cost fields are never trusted from the client.
 - Consistent, non-leaky error messages (no stack/DB details on 500s).
 - JWT signature verified against the project's JWKS.
+- Every endpoint except `/auth/signup`, `/auth/login`, `/health` and the docs
+  routes requires a valid token — including the outbox reader, which is scoped
+  to the caller's own orders.
 
 ---
 
@@ -543,16 +583,21 @@ line-by-line against the running Postgres.
 - The API console stores the access token in `localStorage` for demo
   convenience; production would use httpOnly cookies/refresh flow.
 - `OFFSET/LIMIT` pagination (acceptable here; see D2).
+- `POST /events/dispatch` requires authentication but is not restricted further.
+  It only returns a delivered count and does the same work the background worker
+  does every five seconds; in production it would be an internal/ops route
+  rather than a public one.
+- `docs/openapi.yaml` is maintained by hand — see D2.
 
 ---
 
 ## Deliverables checklist
 
-- [x] GitHub-style repo with real, incremental commit history (local branches)
+- [x] GitHub repository with real, incremental commit history
 - [x] README: architecture, setup, technical choices, known limitations, Part D answers
-- [x] SQL migrations that rebuild the database from scratch
-- [x] RLS policies in the repository
-- [x] API documentation ([`docs/API.md`](docs/API.md) + console)
+- [x] SQL migrations that rebuild the database from scratch ([`supabase/migrations/`](supabase/migrations))
+- [x] RLS policies in the repository ([`0002_rls_policies.sql`](supabase/migrations/0002_rls_policies.sql))
+- [x] API documentation — OpenAPI 3.1 ([`docs/openapi.yaml`](docs/openapi.yaml), served at `/docs`)
 - [x] Automated tests runnable with a documented command (`bun test`)
-- [x] `.env.example` and no real secrets in the repo / git history
+- [x] `.env.example` and no real secrets in the repo or git history
 - [ ] 3–5 min walkthrough video (final step, includes the concurrency test running)
