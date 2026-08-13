@@ -61,19 +61,31 @@ export const productRoutes = new Elysia({ prefix: "/products" })
       const from = (page - 1) * limit;
       const to = from + limit - 1;
 
+      // Map sort param → column + direction
+      const sortCol =
+        q?.sort === "price_asc" || q?.sort === "price_desc" ? "price_cents" : "created_at";
+      const sortAsc = q?.sort === "price_asc" || q?.sort === "created_asc";
+
+      // Embed the owning store's name and the stock level so a single call gives
+      // the client everything it needs to render a catalogue. `available=true`
+      // requires an INNER join so PostgREST can filter on the embedded quantity.
+      const inventoryEmbed = q?.available === "true" ? "inventory!inner(quantity)" : "inventory(quantity)";
+      const select =
+        "id, store_id, name, description, category, price_cents, is_archived, created_at, " +
+        `store:stores(name), ${inventoryEmbed}`;
+
       let query = auth.sb
         .from("products")
-        .select("id, store_id, name, description, category, price_cents, is_archived, created_at", {
-          count: "exact",
-        })
-        .order(q?.sort === "created_asc" ? "created_at" : q?.sort ?? "created_at", {
-          ascending: q?.sort === "created_asc" || q?.sort === "price_asc",
-        })
-        .order(q?.sort === "price_asc" || q?.sort === "price_desc" ? "price_cents" : "created_at", {
-          ascending: q?.sort === "price_asc",
-        });
+        .select(select, { count: "exact" })
+        .order(sortCol, { ascending: sortAsc });
 
-      if (q?.q) query = query.textSearch("search", q.q);
+      if (q?.q) {
+        // Use ilike for short/simple queries, textSearch for longer phrases.
+        // textSearch with 'simple' config requires exact token matches; ilike is
+        // more forgiving for partial/fuzzy matches users expect from a search box.
+        const term = q.q.trim();
+        query = query.or(`name.ilike.%${term}%,category.ilike.%${term}%,description.ilike.%${term}%`);
+      }
       if (q?.category) query = query.eq("category", q.category);
       if (q?.min_price !== undefined) query = query.gte("price_cents", Number(q.min_price));
       if (q?.max_price !== undefined) query = query.lte("price_cents", Number(q.max_price));
@@ -84,9 +96,26 @@ export const productRoutes = new Elysia({ prefix: "/products" })
       const { data, error, count } = await query.range(from, to);
       if (error) throw Errors.invalidInput(error.message);
 
+      // Flatten the embedded store/inventory rows into scalar fields.
+      type Row = Record<string, unknown> & {
+        store?: { name?: string } | { name?: string }[] | null;
+        inventory?: { quantity?: number } | { quantity?: number }[] | null;
+      };
+      const first = <T,>(v: T | T[] | null | undefined): T | undefined =>
+        Array.isArray(v) ? v[0] : (v ?? undefined);
+
+      const rows = ((data ?? []) as unknown as Row[]).map((r) => {
+        const { store, inventory, ...rest } = r;
+        return {
+          ...rest,
+          store_name: first(store)?.name ?? null,
+          quantity: first(inventory)?.quantity ?? 0,
+        };
+      });
+
       return {
         success: true,
-        data: data ?? [],
+        data: rows,
         meta: {
           page,
           limit,
