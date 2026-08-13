@@ -328,6 +328,19 @@
     </main>
   </div>
 
-  <script src="/app.js"></script>
+  <!--
+    Load the controller from this page's own mount point. The console is served
+    at "/" locally and at a sub-path such as "/reneo" when the API shares a host
+    with another application; a plain relative src would resolve to "/app.js"
+    on the page "/reneo" and miss the app entirely.
+  -->
+  <script>
+    (function () {
+      var base = window.location.pathname.replace(/\/(index\.html)?$/, "");
+      var s = document.createElement("script");
+      s.src = base + "/app.js";
+      document.body.appendChild(s);
+    })();
+  </script>
 </body>
 </html>

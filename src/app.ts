@@ -12,6 +12,29 @@ import { orderRoutes } from "./modules/orders/routes";
 import { eventRoutes } from "./modules/events/routes";
 
 export async function createApp() {
+  // Everything the app serves lives under config.basePath. It is "" by default
+  // (root), and e.g. "/reneo" when the app shares a reverse proxy with another
+  // application on the same host. Mounting the whole tree in one prefixed
+  // group means no route has to know about it.
+  const site = new Elysia({ prefix: config.basePath })
+    .use(await staticPlugin({ assets: "public", prefix: "/" }))
+
+    // Serve the console UI at the mount point (+ health check). The page loads
+    // app.js relative to its own mount point, so it needs no templating here.
+    .get("/", async () => new Response(await Bun.file("public/index.html").text(), {
+      headers: { "content-type": "text/html; charset=utf-8" },
+    }))
+    .get("/health", () => ({ status: "ok", service: "reneo-backend" }))
+
+    // Routes
+    .use(docsRoutes)
+    .use(authRoutes)
+    .use(storeRoutes)
+    .use(productRoutes)
+    .use(inventoryRoutes)
+    .use(orderRoutes)
+    .use(eventRoutes);
+
   return (
     new Elysia()
 
@@ -55,22 +78,8 @@ export async function createApp() {
           methods: ["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
         }),
       )
-      .use(await staticPlugin({ assets: "public", prefix: "/" }))
 
-      // Serve the console UI at the root (+ health check)
-      .get("/", async () => new Response(await Bun.file("public/index.html").text(), {
-        headers: { "content-type": "text/html; charset=utf-8" },
-      }))
-      .get("/health", () => ({ status: "ok", service: "reneo-backend" }))
-
-      // Routes
-      .use(docsRoutes)
-      .use(authRoutes)
-      .use(storeRoutes)
-      .use(productRoutes)
-      .use(inventoryRoutes)
-      .use(orderRoutes)
-      .use(eventRoutes)
+      .use(site)
 
       .onRequest(({ request }) => {
         if (process.env.NODE_ENV !== "test") {

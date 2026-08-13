@@ -2,7 +2,13 @@
 // Dependency-free client for the backend API. The access token lives in
 // localStorage so a page reload keeps the session.
 
-const BASE = "";
+// The console is served from the app's mount point: "/" in local development,
+// or a sub-path such as "/reneo" when the API shares a reverse proxy with
+// another application. Deriving the base from the current URL means the same
+// bundle works in both cases with no build step and no injected config.
+// (Read through `window` rather than a bare global so the DOM tests, which run
+// app.js inside a wrapper function, resolve it too.)
+const BASE = window.location.pathname.replace(/\/(index\.html)?$/, "");
 let TOKEN = localStorage.getItem("reneo_token") || null;
 let ROLE = localStorage.getItem("reneo_role") || null;
 let USER = JSON.parse(localStorage.getItem("reneo_user") || "null");
