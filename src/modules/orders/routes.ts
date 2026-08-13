@@ -1,4 +1,5 @@
 import { Elysia, t } from "elysia";
+import { config } from "../../config";
 import { Errors, fromPlaceOrderResult } from "../../lib/errors";
 import { authResolver, ensureRole } from "../../middleware/auth";
 
@@ -7,11 +8,15 @@ import { authResolver, ensureRole } from "../../middleware/auth";
 // request body before it is consumed (onRequest) and reject it outright.
 const FORBIDDEN_ORDER_FIELDS = ["price_cents", "unit_price", "unit_price_cents", "price"];
 
+// The hook sees the full request path, so it has to account for the mount point
+// (BASE_PATH): behind a shared proxy this is "/reneo/orders", not "/orders".
+const ORDERS_PATH = `${config.basePath}/orders`;
+
 export const orderRoutes = new Elysia({ prefix: "/orders" })
   .derive(authResolver)
   .onRequest(async ({ request, set }) => {
-    const url = new URL(request.url);
-    if (request.method !== "POST" || url.pathname !== "/orders") return;
+    const path = new URL(request.url).pathname.replace(/\/+$/, "") || "/";
+    if (request.method !== "POST" || path !== ORDERS_PATH) return;
     let text = "";
     try {
       text = await request.clone().text();
