@@ -1,4 +1,5 @@
 import { Elysia } from "elysia";
+import { config } from "../../config";
 
 /**
  * OpenAPI delivery.
@@ -16,6 +17,9 @@ const SPEC_PATH = "docs/openapi.yaml";
 // Bun.YAML exists at runtime (Bun >= 1.2) but is not in the shipped typings.
 const YAML = (Bun as unknown as { YAML?: { parse(input: string): unknown } }).YAML;
 
+// The spec URL must carry the mount point. An absolute "/openapi.yaml" would
+// leave this app when it shares a host with another one — and if that host
+// answers 200 there, the reference silently renders the wrong API.
 const REFERENCE_HTML = `<!doctype html>
 <html lang="en">
   <head>
@@ -24,7 +28,7 @@ const REFERENCE_HTML = `<!doctype html>
     <title>Reneo Backend — API reference</title>
   </head>
   <body>
-    <script id="api-reference" data-url="/openapi.yaml"></script>
+    <script id="api-reference" data-url="${config.basePath}/openapi.yaml"></script>
     <script src="https://cdn.jsdelivr.net/npm/@scalar/api-reference"></script>
   </body>
 </html>

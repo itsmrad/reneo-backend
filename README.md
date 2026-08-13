@@ -7,7 +7,25 @@ orders across sellers.
 Built with **Bun + Elysia + Supabase (PostgreSQL)** for the Reneo **Backend
 Developer Internship** technical assessment.
 
-> **TL;DR** — `bun install` → configure `.env` → `bun run dev` → open
+## Live demo
+
+| | |
+| --- | --- |
+| **Console (start here)** | **http://13.221.158.220/reneo** |
+| API reference (OpenAPI) | http://13.221.158.220/reneo/docs |
+| Raw spec | http://13.221.158.220/reneo/openapi.yaml |
+| Health | http://13.221.158.220/reneo/health |
+
+Open the console and click **⚡ Seed demo accounts** to get a seller, a customer,
+a store, products and stock in one step — then place an order.
+
+The instance shares a host with an unrelated application, so this API is mounted
+under **`/reneo`** (`BASE_PATH=/reneo`); every route is `/reneo/<path>`, e.g.
+`POST /reneo/orders`. It is HTTP-only: there is no domain on the box, so there is
+no certificate. Treat the demo credentials as throwaway — see
+[Deployment](#deployment).
+
+> **TL;DR (local)** — `bun install` → configure `.env` → `bun run dev` → open
 > `http://localhost:3000` → click **⚡ Seed demo accounts**. Run the test suite
 > with `bun test`.
 
@@ -15,19 +33,21 @@ Developer Internship** technical assessment.
 
 ## Table of contents
 
-1. [Highlights](#highlights)
-2. [Architecture](#architecture)
-3. [Setup](#setup)
-4. [Project structure](#project-structure)
-5. [Database schema & design decisions](#database-schema--design-decisions)
-6. [API reference](#api-reference)
-7. [Part A — Core](#part-a--core)
-8. [Part B — Challenges](#part-b--challenges)
-9. [Part C — Automated tests](#part-c--automated-tests)
-10. [Part D — Written answers](#part-d--written-answers)
-11. [Security](#security)
-12. [Known limitations](#known-limitations)
-13. [Deliverables checklist](#deliverables-checklist)
+1. [Live demo](#live-demo)
+2. [Highlights](#highlights)
+3. [Architecture](#architecture)
+4. [Setup](#setup)
+5. [Deployment](#deployment)
+6. [Project structure](#project-structure)
+7. [Database schema & design decisions](#database-schema--design-decisions)
+8. [API reference](#api-reference)
+9. [Part A — Core](#part-a--core)
+10. [Part B — Challenges](#part-b--challenges)
+11. [Part C — Automated tests](#part-c--automated-tests)
+12. [Part D — Written answers](#part-d--written-answers)
+13. [Security](#security)
+14. [Known limitations](#known-limitations)
+15. [Deliverables checklist](#deliverables-checklist)
 
 ---
 
@@ -118,6 +138,7 @@ Fill in your Supabase project values:
 | `DATABASE_URL` | pooler connection string for the outbox worker / `/events` reader |
 | `SUPABASE_DB_PASSWORD` | database password, used only by `bun run db:migrate` |
 | `PORT` | API port (default `3000`) |
+| `BASE_PATH` | *(optional)* mount every route under a prefix, e.g. `/reneo`. Empty serves at the root |
 | `CORS_ORIGINS` | comma-separated allowed origins |
 | `ORDER_EVENT_WEBHOOK_URL` | *(optional)* notification endpoint for B3 |
 
@@ -155,6 +176,60 @@ bun test            # everything (API + console), ~30s against live Supabase
 bun run test:api    # Part C only — the five mandatory scenarios
 bun run test:ui     # console wiring
 ```
+
+---
+
+## Deployment
+
+The live demo runs on an AWS Lightsail instance (Ubuntu 24.04) that **already
+hosted an unrelated application** owning ports 80/443 through a Caddy container.
+Rather than move anything, Reneo was mounted beside it:
+
+```
+             http://13.221.158.220
+                      │
+              ┌───────▼────────┐
+              │ Caddy (docker) │   existing reverse proxy, unchanged
+              └───┬────────┬───┘
+       /reneo*    │        │   everything else
+                  ▼        ▼
+   ┌──────────────────┐   ┌──────────────────┐
+   │ reneo-backend    │   │ the other app    │
+   │ systemd, :3000   │   │ (untouched)      │
+   │ BASE_PATH=/reneo │   └──────────────────┘
+   └────────┬─────────┘
+            ▼
+     Supabase Postgres (managed, off-box)
+```
+
+Deliberate choices:
+
+- **`BASE_PATH=/reneo`** mounts the whole app under a prefix. A path prefix was
+  necessary rather than cosmetic: the co-hosted app already serves `/`, `/health`,
+  `/docs` and `/openapi.json` — the exact paths Reneo uses. Anything the browser
+  resolves (the console's API base, its script URL, the spec URL in the reference
+  page) is derived from the mount point, because an absolute `/openapi.yaml`
+  would have loaded the *other* app's spec, which returns `200` there.
+- **One additive `handle /reneo*` block** in the existing Caddyfile, backed up
+  first, applied with `caddy reload` (not a restart) after `caddy validate`.
+  Caddy keeps serving the old config if validation fails, so the neighbour cannot
+  be taken down by a bad edit. Its containers never restarted.
+- **systemd unit** (`reneo-backend.service`) with `Restart=always` and
+  `MemoryMax=220M`. The box has 414 MB of RAM; the cap means a leak here gets
+  this process killed rather than triggering a global OOM that could take the
+  neighbour with it.
+- **Port 3000 is not public.** The Lightsail firewall only opens 22/80/443, and a
+  single UFW rule allows `172.18.0.0/16 → :3000` so only the Caddy container can
+  reach the app.
+- Secrets live only in `/home/ubuntu/reneo-backend/.env` (mode `600`, loaded by
+  Bun); they are never baked into the unit file or the image.
+
+Redeploying is `git pull && sudo systemctl restart reneo-backend`.
+
+**This deployment is HTTP-only.** There is no domain pointing at the box, so
+there is no certificate and tokens travel in cleartext — acceptable for a
+throwaway demo, not for anything real. With a domain, Caddy would issue a
+certificate automatically and this becomes HTTPS with no code change.
 
 ---
 
@@ -588,6 +663,12 @@ line-by-line against the running Postgres.
   does every five seconds; in production it would be an internal/ops route
   rather than a public one.
 - `docs/openapi.yaml` is maintained by hand — see D2.
+- The live demo is **HTTP-only** and shares a box with an unrelated app; see
+  [Deployment](#deployment). Anyone can sign up on it, so treat everything there
+  as public throwaway data.
+- The test suite runs at the root, so it would not have caught the `BASE_PATH`
+  path-matching bug in the Part A5 guard that a smoke test against the deployed
+  URL did. Parameterising the suite over `BASE_PATH` is the fix.
 
 ---
 
@@ -597,7 +678,8 @@ line-by-line against the running Postgres.
 - [x] README: architecture, setup, technical choices, known limitations, Part D answers
 - [x] SQL migrations that rebuild the database from scratch ([`supabase/migrations/`](supabase/migrations))
 - [x] RLS policies in the repository ([`0002_rls_policies.sql`](supabase/migrations/0002_rls_policies.sql))
-- [x] API documentation — OpenAPI 3.1 ([`docs/openapi.yaml`](docs/openapi.yaml), served at `/docs`)
+- [x] API documentation — OpenAPI 3.1 ([`docs/openapi.yaml`](docs/openapi.yaml), served at `/reneo/docs`)
 - [x] Automated tests runnable with a documented command (`bun test`)
 - [x] `.env.example` and no real secrets in the repo or git history
+- [x] Live deployment — http://13.221.158.220/reneo
 - [ ] 3–5 min walkthrough video (final step, includes the concurrency test running)

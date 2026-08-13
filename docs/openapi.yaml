@@ -29,8 +29,12 @@ info:
     name: UNLICENSED
 
 servers:
+  - url: http://13.221.158.220/reneo
+    description: >-
+      Live demo. The instance shares a host with an unrelated application, so
+      this API is mounted under /reneo — every path below is relative to it.
   - url: http://localhost:3000
-    description: Local development
+    description: Local development (served at the root)
 
 tags:
   - name: Auth
