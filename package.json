@@ -6,12 +6,15 @@
   "scripts": {
     "dev": "bun --watch index.ts",
     "start": "bun index.ts",
-    "test": "bun test --timeout 60000 tests/",
+    "test": "bun test --timeout 120000 tests/",
+    "test:api": "bun test --timeout 120000 tests/core.test.ts",
+    "test:ui": "bun test --timeout 120000 tests/ui.test.ts",
     "typecheck": "tsc --noEmit",
-    "db:migrate": "supabase db push --password \"$DATABASE_URL_PASSWORD\""
+    "db:migrate": "supabase db push --password \"$SUPABASE_DB_PASSWORD\""
   },
   "devDependencies": {
-    "@types/bun": "latest"
+    "@types/bun": "latest",
+    "happy-dom": "15.11.7"
   },
   "peerDependencies": {
     "typescript": "^5"

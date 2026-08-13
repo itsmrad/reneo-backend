@@ -1,219 +1,330 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Reneo API Console</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            background: '#09090b',
+            card: '#0a0a0a',
+            border: '#27272a',
+            muted: '#a1a1aa',
+            'muted-foreground': '#71717a',
+            accent: '#18181b',
+            ring: '#d4d4d8',
+          },
+        },
+      },
+    }
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
   <style>
-    body { font-family: 'Inter', sans-serif; }
-    .card { @apply bg-white rounded-2xl shadow-sm border border-slate-200 p-5; }
-    .inp { @apply w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500; }
-    .btn { @apply rounded-lg px-3 py-2 text-sm font-medium transition-colors disabled:opacity-50; }
-    .btn-indigo { @apply bg-indigo-600 text-white hover:bg-indigo-700; }
-    .btn-outline { @apply border border-slate-300 text-slate-700 hover:bg-slate-50; }
-    .btn-red { @apply bg-rose-600 text-white hover:bg-rose-700; }
-    .btn-green { @apply bg-emerald-600 text-white hover:bg-emerald-700; }
-    .nav-pill { @apply rounded-lg px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 cursor-pointer; }
-    .nav-pill.active { @apply bg-indigo-600 text-white; }
-    code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    body { font-family: 'Inter', system-ui, sans-serif; background: #09090b; color: #fafafa; }
+    .font-mono { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #27272a; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #3f3f46; }
+    select option { background: #0a0a0a; color: #fafafa; }
   </style>
 </head>
-<body class="bg-slate-100 min-h-screen text-slate-900">
-  <header class="bg-white border-b border-slate-200 px-6 py-4 flex items-center justify-between">
-    <div class="flex items-center gap-3">
-      <div class="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center text-white font-bold">R</div>
-      <div>
-        <h1 class="font-bold leading-tight">Reneo API Console</h1>
-        <p class="text-xs text-slate-500">Backend Developer Internship — technical assessment</p>
+<body class="min-h-screen bg-background text-zinc-50 antialiased">
+
+  <!-- Header -->
+  <header class="sticky top-0 z-50 border-b border-border bg-background/80 backdrop-blur-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-8 h-8 rounded-md bg-white flex items-center justify-center">
+          <span class="text-black font-bold text-sm">R</span>
+        </div>
+        <div>
+          <h1 class="text-sm font-semibold leading-tight">Reneo</h1>
+          <p class="text-xs text-muted-foreground hidden sm:block">API Console</p>
+        </div>
       </div>
-    </div>
-    <div class="flex items-center gap-2 text-sm" id="session-info">
-      <span class="text-slate-500 hidden md:inline">Not signed in</span>
-      <button class="btn btn-outline" onclick="showPanel('auth')">Auth</button>
+      <div class="flex items-center gap-3" id="session-info">
+        <span class="text-xs text-muted-foreground hidden md:inline">Not signed in</span>
+        <button class="inline-flex items-center justify-center rounded-md text-xs font-medium h-8 px-3 border border-border bg-transparent text-zinc-300 hover:bg-accent hover:text-zinc-50 transition-colors" onclick="showPanel('auth')">Sign in</button>
+      </div>
     </div>
   </header>
 
-  <div class="max-w-6xl mx-auto p-6 grid grid-cols-1 lg:grid-cols-[220px_1fr] gap-6">
-    <!-- Sidebar -->
-    <aside class="space-y-1 text-sm">
-      <div class="nav-pill" data-nav="auth" onclick="showPanel('auth')">🔐 Auth</div>
-      <div class="nav-pill" data-nav="store" onclick="showPanel('store')">🏬 Store</div>
-      <div class="nav-pill" data-nav="products" onclick="showPanel('products')">📦 Products</div>
-      <div class="nav-pill" data-nav="inventory" onclick="showPanel('inventory')">📊 Inventory</div>
-      <div class="nav-pill" data-nav="orders" onclick="showPanel('orders')">🧾 Orders</div>
-      <div class="nav-pill" data-nav="events" onclick="showPanel('events')">🔔 Events</div>
-      <div class="nav-pill" data-nav="docs" onclick="showPanel('docs')">📄 API Docs</div>
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 lg:grid-cols-[200px_1fr] gap-6">
+
+    <!-- Sidebar nav -->
+    <aside class="flex lg:flex-col gap-1 overflow-x-auto lg:overflow-x-visible pb-2 lg:pb-0">
+      <button class="nav-pill whitespace-nowrap rounded-md px-3 py-2 text-xs font-medium text-zinc-400 hover:text-zinc-50 hover:bg-accent transition-colors text-left" data-nav="auth" onclick="showPanel('auth')">Auth</button>
+      <button class="nav-pill whitespace-nowrap rounded-md px-3 py-2 text-xs font-medium text-zinc-400 hover:text-zinc-50 hover:bg-accent transition-colors text-left" data-nav="store" onclick="showPanel('store')">Store</button>
+      <button class="nav-pill whitespace-nowrap rounded-md px-3 py-2 text-xs font-medium text-zinc-400 hover:text-zinc-50 hover:bg-accent transition-colors text-left" data-nav="products" onclick="showPanel('products')">Products</button>
+      <button class="nav-pill whitespace-nowrap rounded-md px-3 py-2 text-xs font-medium text-zinc-400 hover:text-zinc-50 hover:bg-accent transition-colors text-left" data-nav="inventory" onclick="showPanel('inventory')">Inventory</button>
+      <button class="nav-pill whitespace-nowrap rounded-md px-3 py-2 text-xs font-medium text-zinc-400 hover:text-zinc-50 hover:bg-accent transition-colors text-left" data-nav="catalogue" onclick="showPanel('catalogue')">Catalogue</button>
+      <button class="nav-pill whitespace-nowrap rounded-md px-3 py-2 text-xs font-medium text-zinc-400 hover:text-zinc-50 hover:bg-accent transition-colors text-left" data-nav="orders" onclick="showPanel('orders')">Orders</button>
+      <button class="nav-pill whitespace-nowrap rounded-md px-3 py-2 text-xs font-medium text-zinc-400 hover:text-zinc-50 hover:bg-accent transition-colors text-left" data-nav="events" onclick="showPanel('events')">Events</button>
+      <button class="nav-pill whitespace-nowrap rounded-md px-3 py-2 text-xs font-medium text-zinc-400 hover:text-zinc-50 hover:bg-accent transition-colors text-left" data-nav="docs" onclick="showPanel('docs')">Docs</button>
     </aside>
 
-    <!-- Main content -->
-    <main class="space-y-5">
-      <!-- PANEL: AUTH -->
-      <section id="panel-auth" class="panel space-y-5">
-        <div class="grid md:grid-cols-2 gap-5">
-          <div class="card">
-            <h2 class="font-bold mb-1">Sign up</h2>
-            <p class="text-xs text-slate-500 mb-4">Create a SELLER or CUSTOMER account.</p>
+    <!-- Main content area -->
+    <main class="space-y-4 min-w-0">
+
+      <!-- AUTH PANEL -->
+      <section id="panel-auth" class="panel space-y-4">
+        <div class="grid md:grid-cols-2 gap-4">
+          <div class="rounded-lg border border-border bg-card p-5">
+            <h2 class="text-sm font-semibold mb-1">Sign up</h2>
+            <p class="text-xs text-muted-foreground mb-4">Create a SELLER or CUSTOMER account.</p>
             <div class="space-y-3">
-              <input id="su-name" class="inp" placeholder="Display name" />
-              <input id="su-email" class="inp" placeholder="Email" />
-              <input id="su-pass" class="inp" type="password" placeholder="Password (min 8)" />
-              <select id="su-role" class="inp">
+              <input id="su-name" class="w-full h-9 rounded-md border border-border bg-transparent px-3 text-sm text-zinc-100 placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring" placeholder="Display name" />
+              <input id="su-email" class="w-full h-9 rounded-md border border-border bg-transparent px-3 text-sm text-zinc-100 placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring" placeholder="Email" />
+              <input id="su-pass" type="password" class="w-full h-9 rounded-md border border-border bg-transparent px-3 text-sm text-zinc-100 placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring" placeholder="Password (min 8)" />
+              <select id="su-role" class="w-full h-9 rounded-md border border-border bg-background px-3 text-sm text-zinc-100 focus:outline-none focus:ring-1 focus:ring-ring">
                 <option value="SELLER">SELLER</option>
                 <option value="CUSTOMER">CUSTOMER</option>
               </select>
-              <button class="btn btn-indigo w-full" onclick="signup()">Create account</button>
+              <button class="w-full h-9 rounded-md bg-white text-black text-sm font-medium hover:bg-zinc-200 transition-colors" onclick="signup()">Create account</button>
             </div>
           </div>
-          <div class="card">
-            <h2 class="font-bold mb-1">Sign in</h2>
-            <p class="text-xs text-slate-500 mb-4">Use an existing account.</p>
+          <div class="rounded-lg border border-border bg-card p-5">
+            <h2 class="text-sm font-semibold mb-1">Sign in</h2>
+            <p class="text-xs text-muted-foreground mb-4">Use an existing account.</p>
             <div class="space-y-3">
-              <input id="li-email" class="inp" placeholder="Email" />
-              <input id="li-pass" class="inp" type="password" placeholder="Password" />
-              <button class="btn btn-indigo w-full" onclick="login()">Sign in</button>
+              <input id="li-email" class="w-full h-9 rounded-md border border-border bg-transparent px-3 text-sm text-zinc-100 placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring" placeholder="Email" />
+              <input id="li-pass" type="password" class="w-full h-9 rounded-md border border-border bg-transparent px-3 text-sm text-zinc-100 placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring" placeholder="Password" />
+              <button class="w-full h-9 rounded-md bg-white text-black text-sm font-medium hover:bg-zinc-200 transition-colors" onclick="login()">Sign in</button>
             </div>
-            <div class="mt-4 pt-4 border-t border-slate-100">
-              <button class="btn btn-outline w-full" onclick="quickSeed()">⚡ Seed demo accounts</button>
-              <p class="text-xs text-slate-500 mt-2">Creates a demo seller + customer + store + products + stock, then signs you in as the seller.</p>
+            <div class="mt-4 pt-4 border-t border-border space-y-2">
+              <p class="text-xs text-muted-foreground">One-click demo data (store + 2 products + stock):</p>
+              <div class="flex gap-2">
+                <button id="seed-seller-btn" class="flex-1 h-9 rounded-md border border-border text-sm font-medium text-zinc-300 hover:bg-accent hover:text-zinc-50 transition-colors" onclick="quickSeed('SELLER')">Seed as SELLER</button>
+                <button id="seed-customer-btn" class="flex-1 h-9 rounded-md border border-border text-sm font-medium text-zinc-300 hover:bg-accent hover:text-zinc-50 transition-colors" onclick="quickSeed('CUSTOMER')">Seed as CUSTOMER</button>
+              </div>
+              <p id="seed-status" class="text-xs text-muted-foreground"></p>
             </div>
           </div>
         </div>
-        <div class="card" id="auth-session">
-          <h2 class="font-bold mb-2">Active session</h2>
-          <div id="session-detail" class="text-sm text-slate-500">No session yet — sign up or sign in.</div>
+        <div class="rounded-lg border border-border bg-card p-5" id="auth-session">
+          <h2 class="text-sm font-semibold mb-2">Active session</h2>
+          <div id="session-detail" class="text-sm text-muted-foreground">No session yet — sign up or sign in.</div>
         </div>
       </section>
 
-      <!-- PANEL: STORE -->
-      <section id="panel-store" class="panel hidden space-y-5">
-        <div class="card">
-          <h2 class="font-bold mb-1">🏬 Create store</h2>
-          <p class="text-xs text-slate-500 mb-4">SELLER only. A seller owns exactly one store.</p>
+      <!-- STORE PANEL (SELLER) -->
+      <section id="panel-store" class="panel hidden space-y-4">
+        <div class="rounded-lg border border-border bg-card p-5">
+          <h2 class="text-sm font-semibold mb-1">Create store</h2>
+          <p class="text-xs text-muted-foreground mb-4">SELLER only. A seller owns exactly one store.</p>
           <div class="space-y-3">
-            <input id="st-name" class="inp" placeholder="Store name" />
-            <input id="st-desc" class="inp" placeholder="Description (optional)" />
-            <button class="btn btn-indigo" onclick="createStore()">Create store</button>
+            <input id="st-name" class="w-full h-9 rounded-md border border-border bg-transparent px-3 text-sm text-zinc-100 placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring" placeholder="Store name" />
+            <input id="st-desc" class="w-full h-9 rounded-md border border-border bg-transparent px-3 text-sm text-zinc-100 placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring" placeholder="Description (optional)" />
+            <button class="h-9 rounded-md bg-white text-black text-sm font-medium px-4 hover:bg-zinc-200 transition-colors" onclick="createStore()">Create store</button>
           </div>
         </div>
-        <div class="card">
-          <h2 class="font-bold mb-2">My store</h2>
-          <button class="btn btn-outline text-xs mb-3" onclick="getMyStore()">Load</button>
-          <pre id="store-view" class="bg-slate-50 rounded-lg p-3 text-xs overflow-auto max-h-64"></pre>
+        <div class="rounded-lg border border-border bg-card p-5">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-sm font-semibold">My store</h2>
+            <button class="h-7 rounded-md border border-border text-xs font-medium px-3 text-zinc-300 hover:bg-accent hover:text-zinc-50 transition-colors" onclick="getMyStore()">Load</button>
+          </div>
+          <div id="store-summary" class="text-sm text-muted-foreground mb-3">Not loaded.</div>
+          <details>
+            <summary class="text-xs text-muted-foreground cursor-pointer hover:text-zinc-300">Raw JSON</summary>
+            <pre id="store-view" class="rounded-md bg-accent border border-border p-3 text-xs font-mono text-zinc-300 overflow-auto max-h-64 mt-2"></pre>
+          </details>
         </div>
       </section>
 
-      <!-- PANEL: PRODUCTS -->
-      <section id="panel-products" class="panel hidden space-y-5">
-        <div class="card">
-          <h2 class="font-bold mb-1">📦 Create product</h2>
-          <p class="text-xs text-slate-500 mb-4">SELLER only. Price is in FCFA (integer cents).</p>
-          <div class="grid md:grid-cols-2 gap-3">
-            <input id="pr-name" class="inp" placeholder="Product name" />
-            <input id="pr-category" class="inp" placeholder="Category (e.g. Electronics)" />
-            <input id="pr-price" class="inp" type="number" min="0" placeholder="Price (FCFA)" />
-            <input id="pr-desc" class="inp" placeholder="Description (optional)" />
+      <!-- PRODUCTS PANEL (SELLER) -->
+      <section id="panel-products" class="panel hidden space-y-4">
+        <div class="rounded-lg border border-border bg-card p-5">
+          <div class="flex items-center justify-between mb-1">
+            <h2 class="text-sm font-semibold">Create product</h2>
+            <span id="pr-store-hint" class="text-xs text-muted-foreground"></span>
           </div>
-          <div class="mt-3 flex flex-wrap gap-2">
-            <button class="btn btn-indigo" onclick="createProduct()">Create product</button>
-            <input id="pr-store-id" class="inp max-w-xs" placeholder="store_id (optional, defaults to yours)" />
+          <p class="text-xs text-muted-foreground mb-4">SELLER only. Price is a whole number in FCFA.</p>
+          <div class="grid md:grid-cols-2 gap-3">
+            <input id="pr-name" class="w-full h-9 rounded-md border border-border bg-transparent px-3 text-sm text-zinc-100 placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring" placeholder="Product name" />
+            <input id="pr-category" class="w-full h-9 rounded-md border border-border bg-transparent px-3 text-sm text-zinc-100 placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring" placeholder="Category" />
+            <input id="pr-price" type="number" min="0" class="w-full h-9 rounded-md border border-border bg-transparent px-3 text-sm text-zinc-100 placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring" placeholder="Price (FCFA)" />
+            <input id="pr-qty" type="number" min="0" class="w-full h-9 rounded-md border border-border bg-transparent px-3 text-sm text-zinc-100 placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring" placeholder="Initial stock (optional)" />
+            <input id="pr-desc" class="w-full h-9 rounded-md border border-border bg-transparent px-3 text-sm text-zinc-100 placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring md:col-span-2" placeholder="Description (optional)" />
+          </div>
+          <div class="mt-3 flex flex-wrap gap-2 items-center">
+            <button class="h-9 rounded-md bg-white text-black text-sm font-medium px-4 hover:bg-zinc-200 transition-colors" onclick="createProduct()">Create product</button>
+            <input id="pr-store-id" class="h-9 w-64 rounded-md border border-border bg-transparent px-3 text-sm text-zinc-100 placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring font-mono" placeholder="store_id (auto-filled)" />
           </div>
         </div>
-        <div class="card">
+        <div class="rounded-lg border border-border bg-card p-5">
           <div class="flex items-center justify-between mb-3">
-            <h2 class="font-bold">Catalogue search</h2>
-            <button class="btn btn-outline text-xs" onclick="searchProducts()">Search →</button>
+            <h2 class="text-sm font-semibold">My products</h2>
+            <button class="h-7 rounded-md border border-border text-xs font-medium px-3 text-zinc-300 hover:bg-accent hover:text-zinc-50 transition-colors" onclick="refreshProducts()">Refresh</button>
+          </div>
+          <div id="my-products" class="space-y-2"></div>
+        </div>
+      </section>
+
+      <!-- INVENTORY PANEL (SELLER) -->
+      <section id="panel-inventory" class="panel hidden space-y-4">
+        <div class="rounded-lg border border-border bg-card p-5">
+          <div class="flex items-center justify-between mb-1">
+            <h2 class="text-sm font-semibold">Stock levels</h2>
+            <button class="h-7 rounded-md border border-border text-xs font-medium px-3 text-zinc-300 hover:bg-accent hover:text-zinc-50 transition-colors" onclick="refreshProducts()">Refresh</button>
+          </div>
+          <p class="text-xs text-muted-foreground mb-4">SELLER only. Edit a quantity and press Save on that row.</p>
+          <div id="inventory-rows" class="space-y-2"></div>
+        </div>
+        <div class="rounded-lg border border-border bg-card p-5">
+          <details>
+            <summary class="text-sm font-semibold cursor-pointer">Manual mode (by product_id)</summary>
+            <div class="mt-3 space-y-3">
+              <select id="inv-product-select" class="w-full h-9 rounded-md border border-border bg-background px-3 text-sm text-zinc-100 focus:outline-none focus:ring-1 focus:ring-ring" onchange="onInvProductSelect()">
+                <option value="">-- Select a product --</option>
+              </select>
+              <div class="flex flex-wrap gap-3 items-center">
+                <input id="inv-product" class="h-9 flex-1 min-w-[200px] rounded-md border border-border bg-transparent px-3 text-sm text-zinc-100 placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring font-mono" placeholder="product_id" />
+                <input id="inv-qty" type="number" min="0" class="h-9 w-28 rounded-md border border-border bg-transparent px-3 text-sm text-zinc-100 placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring" placeholder="quantity" />
+                <button class="h-9 rounded-md bg-white text-black text-sm font-medium px-4 hover:bg-zinc-200 transition-colors" onclick="setStock()">Set stock</button>
+                <button class="h-9 rounded-md border border-border text-sm font-medium px-4 text-zinc-300 hover:bg-accent hover:text-zinc-50 transition-colors" onclick="getStock()">View stock</button>
+              </div>
+              <pre id="inventory-view" class="rounded-md bg-accent border border-border p-3 text-xs font-mono text-zinc-300 overflow-auto max-h-40"></pre>
+            </div>
+          </details>
+        </div>
+      </section>
+
+      <!-- CATALOGUE PANEL (both roles) -->
+      <section id="panel-catalogue" class="panel hidden space-y-4">
+        <div class="rounded-lg border border-border bg-card p-5">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-sm font-semibold">Catalogue search</h2>
+            <div class="flex gap-2">
+              <button class="h-7 rounded-md border border-border text-xs font-medium px-3 text-zinc-300 hover:bg-accent hover:text-zinc-50 transition-colors" onclick="resetSearch()">Reset</button>
+              <button class="h-7 rounded-md bg-white text-black text-xs font-medium px-3 hover:bg-zinc-200 transition-colors" onclick="searchProducts()">Search</button>
+            </div>
           </div>
           <div class="grid md:grid-cols-3 gap-3 mb-3">
-            <input id="sr-q" class="inp" placeholder="Search text" />
-            <input id="sr-category" class="inp" placeholder="Category" />
-            <input id="sr-min" class="inp" type="number" placeholder="Min price" />
+            <input id="sr-q" class="w-full h-9 rounded-md border border-border bg-transparent px-3 text-sm text-zinc-100 placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring" placeholder="Search name / category / description" />
+            <input id="sr-category" class="w-full h-9 rounded-md border border-border bg-transparent px-3 text-sm text-zinc-100 placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring" placeholder="Exact category" />
+            <input id="sr-min" type="number" class="w-full h-9 rounded-md border border-border bg-transparent px-3 text-sm text-zinc-100 placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring" placeholder="Min price" />
           </div>
-          <div class="grid md:grid-cols-3 gap-3">
-            <input id="sr-max" class="inp" type="number" placeholder="Max price" />
-            <select id="sr-available" class="inp"><option value="">Availability: any</option><option value="true">In stock only</option></select>
-            <select id="sr-sort" class="inp">
+          <div class="grid md:grid-cols-3 gap-3 mb-3">
+            <input id="sr-max" type="number" class="w-full h-9 rounded-md border border-border bg-transparent px-3 text-sm text-zinc-100 placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring" placeholder="Max price" />
+            <select id="sr-available" class="w-full h-9 rounded-md border border-border bg-background px-3 text-sm text-zinc-100 focus:outline-none focus:ring-1 focus:ring-ring">
+              <option value="">Availability: any</option>
+              <option value="true">In stock only</option>
+            </select>
+            <select id="sr-sort" class="w-full h-9 rounded-md border border-border bg-background px-3 text-sm text-zinc-100 focus:outline-none focus:ring-1 focus:ring-ring">
               <option value="created_desc">Newest first</option>
-              <option value="price_asc">Price ↑</option>
-              <option value="price_desc">Price ↓</option>
+              <option value="created_asc">Oldest first</option>
+              <option value="price_asc">Price: low to high</option>
+              <option value="price_desc">Price: high to low</option>
             </select>
           </div>
-          <pre id="product-view" class="bg-slate-50 rounded-lg p-3 text-xs overflow-auto max-h-72"></pre>
+          <div id="catalogue-meta" class="text-xs text-muted-foreground mb-2"></div>
+          <div id="product-cards" class="space-y-2 mb-3"></div>
+          <details>
+            <summary class="text-xs text-muted-foreground cursor-pointer hover:text-zinc-300">Raw JSON</summary>
+            <pre id="product-view" class="rounded-md bg-accent border border-border p-3 text-xs font-mono text-zinc-300 overflow-auto max-h-72 mt-2"></pre>
+          </details>
         </div>
       </section>
 
-      <!-- PANEL: INVENTORY -->
-      <section id="panel-inventory" class="panel hidden space-y-5">
-        <div class="card">
-          <h2 class="font-bold mb-1">📊 Set / view stock</h2>
-          <p class="text-xs text-slate-500 mb-4">SELLER only.</p>
-          <div class="flex flex-wrap gap-3">
-            <input id="inv-product" class="inp max-w-sm" placeholder="product_id" />
-            <input id="inv-qty" class="inp w-28" type="number" min="0" placeholder="quantity" />
-            <button class="btn btn-indigo" onclick="setStock()">Set stock</button>
-            <button class="btn btn-outline" onclick="getStock()">View stock</button>
+      <!-- ORDERS PANEL (CUSTOMER) -->
+      <section id="panel-orders" class="panel hidden space-y-4">
+        <div class="rounded-lg border border-border bg-card p-5">
+          <div class="flex items-center justify-between mb-1">
+            <h2 class="text-sm font-semibold">Place order</h2>
+            <button class="h-7 rounded-md border border-border text-xs font-medium px-3 text-zinc-300 hover:bg-accent hover:text-zinc-50 transition-colors" onclick="refreshProducts()">Refresh</button>
           </div>
-          <pre id="inventory-view" class="bg-slate-50 rounded-lg p-3 text-xs overflow-auto max-h-40 mt-3"></pre>
-        </div>
-      </section>
+          <p class="text-xs text-muted-foreground mb-4">CUSTOMER only. Prices are resolved server-side — the payload carries no price.</p>
 
-      <!-- PANEL: ORDERS -->
-      <section id="panel-orders" class="panel hidden space-y-5">
-        <div class="card">
-          <h2 class="font-bold mb-1">🧾 Place order</h2>
-          <p class="text-xs text-slate-500 mb-4">CUSTOMER only. The price is resolved server-side — sending a price is rejected.</p>
-          <div class="space-y-3">
-            <input id="ord-store" class="inp" placeholder="store_id" />
-            <textarea id="ord-items" class="inp font-mono" rows="3" placeholder='[{"product_id":"...","quantity":2}]'></textarea>
-            <input id="ord-idem" class="inp" placeholder="idempotency_key (optional, 8+ chars)" />
-            <div class="flex gap-2">
-              <button class="btn btn-indigo" onclick="placeOrder()">Place order</button>
-              <button class="btn btn-green" onclick="placeOrder(true)">⚡ Concurrency demo</button>
+          <!-- Step 1: store -->
+          <div class="mb-4">
+            <label class="text-xs font-medium text-zinc-300 mb-1 block">1. Choose a store</label>
+            <select id="ord-store-select" class="w-full h-9 rounded-md border border-border bg-background px-3 text-sm text-zinc-100 focus:outline-none focus:ring-1 focus:ring-ring" onchange="onOrdStoreChange()">
+              <option value="">-- Select store --</option>
+            </select>
+            <p id="ord-store-hint" class="text-xs text-muted-foreground mt-1"></p>
+          </div>
+
+          <!-- Step 2: items -->
+          <div class="mb-4">
+            <label class="text-xs font-medium text-zinc-300 mb-1 block">2. Add items</label>
+            <div id="order-item-rows" class="space-y-2 mb-2"></div>
+            <div class="flex items-center justify-between">
+              <button id="ord-add-item" class="h-8 rounded-md border border-border text-xs font-medium px-3 text-zinc-300 hover:bg-accent hover:text-zinc-50 transition-colors" onclick="addOrderItemRow()">+ Add item</button>
+              <div id="ord-total" class="text-sm font-medium text-zinc-100"></div>
             </div>
-            <p class="text-xs text-slate-500">⚡ fires two simultaneous orders for the same item — exactly one should succeed.</p>
           </div>
-        </div>
-        <div class="card">
-          <div class="flex items-center justify-between mb-2">
-            <h2 class="font-bold">Orders</h2>
-            <button class="btn btn-outline text-xs" onclick="listOrders()">Load</button>
-          </div>
-          <pre id="orders-view" class="bg-slate-50 rounded-lg p-3 text-xs overflow-auto max-h-72"></pre>
-        </div>
-      </section>
 
-      <!-- PANEL: EVENTS -->
-      <section id="panel-events" class="panel hidden space-y-5">
-        <div class="card">
+          <!-- Step 3: submit -->
+          <div class="mb-3">
+            <label class="text-xs font-medium text-zinc-300 mb-1 block">3. Submit</label>
+            <input id="ord-idem" class="w-full h-9 rounded-md border border-border bg-transparent px-3 text-sm text-zinc-100 placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring font-mono" placeholder="idempotency_key (optional, 8+ chars)" />
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button class="h-9 rounded-md bg-white text-black text-sm font-medium px-4 hover:bg-zinc-200 transition-colors" onclick="placeOrder()">Place order</button>
+            <button class="h-9 rounded-md border border-border text-sm font-medium px-4 text-zinc-300 hover:bg-accent hover:text-zinc-50 transition-colors" onclick="fillIdemKey()">Generate key</button>
+            <button class="h-9 rounded-md border border-border text-sm font-medium px-4 text-zinc-300 hover:bg-accent hover:text-zinc-50 transition-colors" onclick="placeOrder(true)">Concurrency demo</button>
+          </div>
+          <p class="text-xs text-muted-foreground mt-2">Concurrency demo fires two identical orders at once — with 1 unit left, exactly one succeeds.</p>
+
+          <details class="mt-3">
+            <summary class="text-xs text-muted-foreground cursor-pointer hover:text-zinc-300">Request payload (editable JSON)</summary>
+            <textarea id="ord-items" rows="4" class="w-full rounded-md border border-border bg-transparent px-3 py-2 text-sm font-mono text-zinc-100 placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring resize-none mt-2" placeholder='[{"product_id":"...","quantity":2}]'></textarea>
+          </details>
+        </div>
+        <div class="rounded-lg border border-border bg-card p-5">
           <div class="flex items-center justify-between mb-3">
-            <h2 class="font-bold">🔔 Order events (outbox)</h2>
+            <h2 class="text-sm font-semibold">My orders</h2>
+            <button class="h-7 rounded-md border border-border text-xs font-medium px-3 text-zinc-300 hover:bg-accent hover:text-zinc-50 transition-colors" onclick="listOrders()">Load</button>
+          </div>
+          <div id="orders-list" class="space-y-2 mb-3"></div>
+          <details>
+            <summary class="text-xs text-muted-foreground cursor-pointer hover:text-zinc-300">Raw JSON</summary>
+            <pre id="orders-view" class="rounded-md bg-accent border border-border p-3 text-xs font-mono text-zinc-300 overflow-auto max-h-72 mt-2"></pre>
+          </details>
+        </div>
+      </section>
+
+      <!-- EVENTS PANEL -->
+      <section id="panel-events" class="panel hidden space-y-4">
+        <div class="rounded-lg border border-border bg-card p-5">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h2 class="text-sm font-semibold">Order events (outbox)</h2>
+              <p class="text-xs text-muted-foreground mt-1">ORDER_CREATED is written in the same transaction as the order, then dispatched.</p>
+            </div>
             <div class="flex gap-2">
-              <button class="btn btn-outline text-xs" onclick="listEvents()">List</button>
-              <button class="btn btn-indigo text-xs" onclick="dispatchEvents()">▶ Run dispatcher</button>
+              <button class="h-7 rounded-md border border-border text-xs font-medium px-3 text-zinc-300 hover:bg-accent hover:text-zinc-50 transition-colors" onclick="listEvents()">List</button>
+              <button class="h-7 rounded-md bg-white text-black text-xs font-medium px-3 hover:bg-zinc-200 transition-colors" onclick="dispatchEvents()">Dispatch</button>
             </div>
           </div>
-          <p class="text-xs text-slate-500 mb-3">ORDER_CREATED events are written atomically with each order (outbox) and dispatched asynchronously.</p>
-          <pre id="events-view" class="bg-slate-50 rounded-lg p-3 text-xs overflow-auto max-h-72"></pre>
+          <pre id="events-view" class="rounded-md bg-accent border border-border p-3 text-xs font-mono text-zinc-300 overflow-auto max-h-72"></pre>
         </div>
       </section>
 
-      <!-- PANEL: DOCS -->
-      <section id="panel-docs" class="panel hidden space-y-5">
-        <div class="card">
-          <h2 class="font-bold mb-3">API surface</h2>
-          <pre id="docs-view" class="bg-slate-50 rounded-lg p-4 text-xs overflow-auto max-h-[70vh]"></pre>
+      <!-- DOCS PANEL -->
+      <section id="panel-docs" class="panel hidden space-y-4">
+        <div class="rounded-lg border border-border bg-card p-5">
+          <h2 class="text-sm font-semibold mb-3">API surface</h2>
+          <pre id="docs-view" class="rounded-md bg-accent border border-border p-4 text-xs font-mono text-zinc-300 overflow-auto max-h-[70vh]"></pre>
         </div>
       </section>
 
-      <div class="card" id="response-card">
-        <div class="flex items-center justify-between mb-1">
-          <h2 class="font-bold text-sm">Last response</h2>
-          <span id="response-meta" class="text-xs text-slate-400"></span>
+      <!-- Response card -->
+      <div class="rounded-lg border border-border bg-card p-5" id="response-card">
+        <div class="flex items-center justify-between mb-2">
+          <h2 class="text-sm font-semibold">Response</h2>
+          <span id="response-meta" class="text-xs text-muted-foreground font-mono"></span>
         </div>
-        <pre id="response-view" class="bg-slate-900 text-emerald-300 rounded-lg p-3 text-xs overflow-auto max-h-80"></pre>
+        <pre id="response-view" class="rounded-md bg-zinc-950 border border-border p-3 text-xs font-mono text-emerald-400 overflow-auto max-h-80"></pre>
       </div>
+
     </main>
   </div>
 
